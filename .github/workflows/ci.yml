@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  mac:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test
+        run: mac/scripts/test.sh
+      - name: Build the app
+        run: mac/scripts/build-app.sh
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test
+        shell: cmd
+        run: windows\test.cmd
+      - name: Build the app
+        shell: cmd
+        run: windows\build.cmd
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TandemDesk-windows
+          path: windows/build/TandemDesk.exe
