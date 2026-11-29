@@ -6,6 +6,7 @@ let package = Package(
     platforms: [.macOS(.v14)],
     targets: [
         .target(name: "TandemCore"),
+        .executableTarget(name: "TandemDesk", dependencies: ["TandemCore"]),
         .testTarget(name: "TandemCoreTests", dependencies: ["TandemCore"]),
     ]
 )
