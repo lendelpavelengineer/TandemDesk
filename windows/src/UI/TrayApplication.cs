@@ -1,0 +1,160 @@
+using System;
+using System.Drawing;
+using System.Net;
+using System.Windows.Forms;
+using TandemDesk.Audio;
+using TandemDesk.Control;
+using TandemDesk.Network;
+
+namespace TandemDesk.UI
+{
+    // Tray application
+    class TrayApplication : ApplicationContext
+    {
+        readonly Settings settings;
+        readonly Status status;
+        readonly AudioStreamer streamer;
+        readonly ControlClient control;
+        readonly NotifyIcon icon = new NotifyIcon();
+        readonly ToolStripMenuItem audioLine = Label();
+        readonly ToolStripMenuItem formatLine = Label();
+        readonly ToolStripMenuItem statisticsLine = Label();
+        readonly ToolStripMenuItem controlLine = Label();
+        readonly ToolStripMenuItem automatic = new ToolStripMenuItem("Find the Mac automatically");
+        readonly ToolStripMenuItem manual = new ToolStripMenuItem();
+        readonly ToolStripMenuItem startup = new ToolStripMenuItem("Start with Windows");
+        readonly Icon idleIcon = TrayIcons.Idle();
+        readonly Icon activeIcon = TrayIcons.Active();
+        readonly Timer timer = new Timer();
+        IPAddress address;
+        bool isAsking;
+
+        public TrayApplication(Settings settings, Status status, AudioStreamer streamer, ControlClient control, IPAddress address)
+        {
+            this.settings = settings;
+            this.status = status;
+            this.streamer = streamer;
+            this.control = control;
+            this.address = address;
+            icon.ContextMenuStrip = BuildMenu();
+            Render();
+            icon.Visible = true;
+            string hint = settings.PairingCode == null
+                ? "Right-click the icon next to the clock and enter the pairing code from the Mac."
+                : "Running next to the clock.";
+            icon.ShowBalloonTip(4000, "TandemDesk", hint, ToolTipIcon.Info);
+            timer.Interval = 1000;
+            timer.Tick += delegate { Render(); };
+            timer.Start();
+        }
+
+        ContextMenuStrip BuildMenu()
+        {
+            ContextMenuStrip menu = new ContextMenuStrip();
+            ToolStripMenuItem pairing = new ToolStripMenuItem("Enter pairing code...");
+            pairing.Click += delegate { AskOnce(AskPairingCode); };
+            automatic.Click += delegate { UseAddress(null); };
+            manual.Click += delegate { AskOnce(AskAddress); };
+            startup.Click += delegate { settings.StartsWithWindows = !settings.StartsWithWindows; Render(); };
+            menu.Items.AddRange(new ToolStripItem[]
+            {
+                audioLine, formatLine, statisticsLine, controlLine, new ToolStripSeparator(),
+                pairing, automatic, manual, startup, new ToolStripSeparator()
+            });
+            menu.Items.Add("Quit", null, delegate { ExitThread(); });
+            menu.Opening += delegate { Render(); };
+            return menu;
+        }
+
+        void Render()
+        {
+            string mac = status.MacName;
+            string error = status.AudioError;
+            bool isSending = mac != null && error == null;
+            if (error != null) audioLine.Text = "Audio error: " + error;
+            else if (mac != null) audioLine.Text = "Sending audio to " + mac;
+            else audioLine.Text = address != null ? "Waiting for " + address : "Searching for the Mac...";
+            formatLine.Text = status.CaptureFormat != null ? status.CaptureFormat + ", sent as 32-bit float" : "No audio device";
+            statisticsLine.Text = "Resent packets " + status.ResentPackets + ", capture glitches " + status.CaptureGlitches;
+            controlLine.Text = "Keyboard and mouse: " + Describe(status.Control);
+            automatic.Checked = address == null;
+            manual.Checked = address != null;
+            manual.Text = address != null ? "Mac address: " + address + "..." : "Set the Mac address...";
+            startup.Checked = settings.StartsWithWindows;
+            icon.Icon = isSending ? activeIcon : idleIcon;
+            icon.Text = isSending ? "TandemDesk: sending audio" : "TandemDesk: waiting";
+        }
+
+        void AskOnce(Action ask)
+        {
+            if (isAsking) return;
+            isAsking = true;
+            try { ask(); }
+            finally { isAsking = false; }
+        }
+
+        void AskPairingCode()
+        {
+            string text = PromptDialog.Ask("Pairing code from the Mac", "");
+            if (text == null) return;
+            PairingCode code = PairingCode.Parse(text);
+            if (code == null)
+            {
+                MessageBox.Show("This is not a pairing code. Copy all " + PairingCode.Length + " characters from the TandemDesk menu on the Mac.", "TandemDesk");
+                return;
+            }
+            settings.PairingCode = code;
+            control.UseCode(code);
+        }
+
+        void AskAddress()
+        {
+            string text = PromptDialog.Ask("Mac IP address", address != null ? address.ToString() : "");
+            if (text == null) return;
+            IPAddress value = null;
+            if (text.Length > 0 && !Wire.TryParseAddress(text, out value))
+            {
+                MessageBox.Show("This is not a valid IP address: " + text, "TandemDesk");
+                return;
+            }
+            UseAddress(value);
+        }
+
+        void UseAddress(IPAddress value)
+        {
+            address = value;
+            settings.MacAddress = value;
+            streamer.UseAddress(value);
+            Render();
+        }
+
+        protected override void ExitThreadCore()
+        {
+            timer.Stop();
+            control.Stop();
+            icon.Visible = false;
+            icon.Dispose();
+            base.ExitThreadCore();
+        }
+
+        static ToolStripMenuItem Label()
+        {
+            ToolStripMenuItem item = new ToolStripMenuItem();
+            item.Enabled = false;
+            return item;
+        }
+
+        static string Describe(ControlState state)
+        {
+            switch (state)
+            {
+                case ControlState.Connected: return "connected";
+                case ControlState.WaitingForMac: return "waiting for the Mac";
+                case ControlState.Connecting: return "connecting";
+                case ControlState.CodeRejected: return "pairing code rejected";
+                case ControlState.ConnectionLost: return "connection lost";
+                default: return "enter the pairing code";
+            }
+        }
+    }
+}

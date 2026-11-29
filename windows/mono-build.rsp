@@ -1,0 +1,10 @@
+-langversion:5
+-warnaserror+
+-unsafe
+-nostdlib+
+-r:/usr/lib/mono/4.5-api/mscorlib.dll
+-r:/usr/lib/mono/4.5-api/System.dll
+-r:/usr/lib/mono/4.5-api/System.Core.dll
+-r:/usr/lib/mono/4.5-api/System.Windows.Forms.dll
+-r:/usr/lib/mono/4.5-api/System.Drawing.dll
+-r:/usr/lib/mono/4.5-api/System.Security.dll
