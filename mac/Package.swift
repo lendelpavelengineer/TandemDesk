@@ -7,6 +7,7 @@ let package = Package(
     targets: [
         .target(name: "TandemCore"),
         .executableTarget(name: "TandemDesk", dependencies: ["TandemCore"]),
+        .executableTarget(name: "TandemProbe", dependencies: ["TandemCore"]),
         .testTarget(name: "TandemCoreTests", dependencies: ["TandemCore"]),
     ]
 )
