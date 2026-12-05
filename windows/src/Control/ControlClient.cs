@@ -18,6 +18,7 @@ namespace TandemDesk.Control
 
         readonly Status status;
         readonly InputState input;
+        readonly GamepadState gamepad;
         readonly int port;
         readonly ManualResetEvent stopRequested = new ManualResetEvent(false);
         readonly object gate = new object();
@@ -25,12 +26,13 @@ namespace TandemDesk.Control
         PairingCode code;
         Socket connection;
 
-        public ControlClient(Status status, IInputInjector injector, PairingCode code, int port)
+        public ControlClient(Status status, IInputInjector injector, IGamepad gamepad, PairingCode code, int port)
         {
             this.status = status;
             this.code = code;
             this.port = port;
             input = new InputState(injector);
+            this.gamepad = new GamepadState(gamepad);
         }
 
         public void UseCode(PairingCode newCode)
@@ -93,6 +95,7 @@ namespace TandemDesk.Control
             finally
             {
                 input.Release();
+                gamepad.Release();
                 lock (gate) connection = null;
             }
         }
@@ -136,9 +139,10 @@ namespace TandemDesk.Control
             ControlMessage message = ControlMessage.Parse(data);
             if (message.Type != MessageType.Ping)
             {
-                input.Apply(message);
+                if (!gamepad.Apply(message)) input.Apply(message);
                 return;
             }
+            gamepad.ReleaseIfSilent();
             byte[] pong = session.Outgoing.Seal(new ControlMessage(MessageType.Pong, 0, 0).ToBytes());
             stream.Write(pong, 0, pong.Length);
         }

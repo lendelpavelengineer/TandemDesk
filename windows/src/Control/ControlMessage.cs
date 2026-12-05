@@ -12,7 +12,11 @@ namespace TandemDesk.Control
         Enter = 5,
         Leave = 6,
         Ping = 7,
-        Pong = 8
+        Pong = 8,
+        PadButtons = 9,
+        PadLeftStick = 10,
+        PadRightStick = 11,
+        PadDetach = 12
     }
 
     // Control message

@@ -43,7 +43,9 @@ namespace TandemDesk.Tests
             status.MacAddress = Dns.GetHostAddresses(host)[0];
             RecordingInjector injector = new RecordingInjector();
             injector.Written = Report;
-            new ControlClient(status, injector, PairingCode.Parse(code), port).Start();
+            RecordingGamepad gamepad = new RecordingGamepad();
+            gamepad.Written = Report;
+            new ControlClient(status, injector, gamepad, PairingCode.Parse(code), port).Start();
             ControlState? last = null;
             Stopwatch clock = Stopwatch.StartNew();
             while (clock.Elapsed.TotalSeconds < seconds)

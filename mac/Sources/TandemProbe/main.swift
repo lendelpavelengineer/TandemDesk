@@ -68,6 +68,11 @@ func probeControl(port: UInt16, code: PairingCode) throws {
         clock += delay
         _ = router.handle(event, time: clock)
     }
+    var forwarder = PadForwarder()
+    func share(_ pads: [PadState], isActive: Bool = true) {
+        clock += 0.2
+        forwarder.update(pads: pads, isActive: isActive, time: clock).forEach(server.send)
+    }
     func doubleTap() {
         clock += 1
         for _ in 0..<2 {
@@ -100,6 +105,10 @@ func probeControl(port: UInt16, code: PairingCode) throws {
                     feed(.modifier(MacKey.leftShift, flags: 0x20002))
                     feed(.key(13, isDown: true, isCommandHeld: false))
                     feed(.button(1, isDown: true))
+                case "pads":
+                    share([PadState(buttons: .a, leftStick: SIMD2(0, 1)), PadState(rightStick: SIMD2(-1, 0))])
+                case "unplug":
+                    share([])
                 case "status":
                     report("status connected=\(server.peer != nil) rejected=\(server.recentlyRejected)")
                 default:

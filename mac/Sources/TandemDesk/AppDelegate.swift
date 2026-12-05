@@ -8,6 +8,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let buffer = JitterBuffer()
     private let overlay = Overlay()
     private let cursor = CursorLock()
+    private let gamepads = GamepadMonitor()
+    private var forwarder = PadForwarder()
     private lazy var player = AudioPlayer(buffer: buffer)
     private lazy var server = ControlServer(code: settings.pairingCode)
     private lazy var receiver = AudioReceiver(buffer: buffer, name: Host.current().localizedName ?? "Mac") { [weak self] rate in
@@ -27,6 +29,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         buffer.setTarget(milliseconds: settings.bufferMilliseconds.map(Double.init))
         menu = StatusMenu(actions: actions)
         player.start()
+        startGamepads()
         do {
             try receiver.start()
             try server.start()
@@ -63,6 +66,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         server.onSessionChange = { [weak self] _ in
             DispatchQueue.main.async {
                 self?.router.setRemote(false)
+                self?.forwarder.reset()
                 self?.refresh()
             }
         }
@@ -78,6 +82,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         DistributedNotificationCenter.default().addObserver(forName: Notification.Name("com.apple.screenIsLocked"),
                                                             object: nil, queue: .main, using: leave)
+    }
+
+    private func startGamepads() {
+        gamepads.onPoll = { [weak self] pads in
+            guard let self else { return }
+            let isActive = router.isEnabled && settings.sharesControllers && server.peer != nil
+            forwarder.update(pads: pads, isActive: isActive, time: ProcessInfo.processInfo.systemUptime)
+                .forEach(server.send)
+        }
+        gamepads.start()
     }
 
     private var actions: StatusMenuActions {
@@ -101,6 +115,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 settings.commandActsAsControl.toggle()
                 router.keyMap.commandActsAsControl = settings.commandActsAsControl
                 refresh()
+            },
+            toggleControllers: { [weak self] in
+                self?.settings.sharesControllers.toggle()
+                self?.refresh()
             },
             selectPointerSpeed: { [weak self] percent in
                 self?.settings.pointerSpeedPercent = percent
@@ -154,6 +172,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             canSwitch: router.isEnabled && tap.isRunning && peer != nil,
             isRemote: router.isRemote,
             commandActsAsControl: settings.commandActsAsControl,
+            controllers: gamepads.names,
+            sharesControllers: settings.sharesControllers,
             audio: player.failure.map { "Audio output failed: \($0)" }
                 ?? status.sender.map { "Playing audio from \($0)" } ?? "Waiting for audio",
             audioDetails: status.sender == nil ? [] : audioDetails(status),

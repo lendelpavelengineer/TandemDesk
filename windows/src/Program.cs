@@ -50,7 +50,8 @@ namespace TandemDesk
             }
             Status status = new Status();
             AudioStreamer streamer = new AudioStreamer(status, address);
-            ControlClient control = new ControlClient(status, new SendInputInjector(), settings.PairingCode, Wire.Port);
+            ControlClient control = new ControlClient(status, new SendInputInjector(), new DriverGamepad(status),
+                settings.PairingCode, Wire.Port);
             streamer.Start();
             control.Start();
             SystemEvents.SessionEnding += delegate { control.Stop(); };

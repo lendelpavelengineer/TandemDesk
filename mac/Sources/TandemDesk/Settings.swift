@@ -8,6 +8,7 @@ struct Settings {
         static let bufferMilliseconds = "bufferMilliseconds"
         static let commandActsAsControl = "commandActsAsControl"
         static let pointerSpeedPercent = "pointerSpeedPercent"
+        static let sharesControllers = "sharesControllers"
     }
 
     private let store = UserDefaults.standard
@@ -30,6 +31,11 @@ struct Settings {
     var commandActsAsControl: Bool {
         get { store.object(forKey: Key.commandActsAsControl) as? Bool ?? true }
         nonmutating set { store.set(newValue, forKey: Key.commandActsAsControl) }
+    }
+
+    var sharesControllers: Bool {
+        get { store.object(forKey: Key.sharesControllers) as? Bool ?? true }
+        nonmutating set { store.set(newValue, forKey: Key.sharesControllers) }
     }
 
     var pointerSpeedPercent: Int {

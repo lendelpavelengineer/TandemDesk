@@ -13,6 +13,15 @@ namespace TandemDesk
         ConnectionLost
     }
 
+    // Gamepad status
+    enum GamepadStatus
+    {
+        Idle,
+        Active,
+        DriverMissing,
+        Failed
+    }
+
     // Status
     class Status
     {
@@ -23,6 +32,7 @@ namespace TandemDesk
         volatile int control;
         volatile int resentPackets;
         volatile int captureGlitches;
+        volatile int gamepad;
 
         public string MacName { get { return macName; } set { macName = value; } }
         public IPAddress MacAddress { get { return macAddress; } set { macAddress = value; } }
@@ -31,5 +41,6 @@ namespace TandemDesk
         public ControlState Control { get { return (ControlState)control; } set { control = (int)value; } }
         public int ResentPackets { get { return resentPackets; } set { resentPackets = value; } }
         public int CaptureGlitches { get { return captureGlitches; } set { captureGlitches = value; } }
+        public GamepadStatus Gamepad { get { return (GamepadStatus)gamepad; } set { gamepad = (int)value; } }
     }
 }

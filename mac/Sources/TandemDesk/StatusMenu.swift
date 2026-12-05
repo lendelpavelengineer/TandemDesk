@@ -10,6 +10,8 @@ struct StatusMenuState {
     var canSwitch: Bool
     var isRemote: Bool
     var commandActsAsControl: Bool
+    var controllers: [String]
+    var sharesControllers: Bool
     var audio: String
     var audioDetails: [String]
     var addresses: [String]
@@ -25,6 +27,7 @@ struct StatusMenuActions {
     var copyCode: () -> Void
     var replaceCode: () -> Void
     var toggleCommandKey: () -> Void
+    var toggleControllers: () -> Void
     var selectPointerSpeed: (Int) -> Void
     var selectBuffer: (Int?) -> Void
 }
@@ -42,6 +45,8 @@ final class StatusMenu {
     private let code = ActionItem("")
     private let replace = ActionItem("New pairing code")
     private let command = ActionItem("⌘ works as Ctrl")
+    private let share = ActionItem("Share controllers with the PC as one")
+    private let controllers = ActionItem.label()
     private let audio = ActionItem.label()
     private let audioDetails = [ActionItem.label(), ActionItem.label(), ActionItem.label()]
     private let address = ActionItem.label()
@@ -57,6 +62,7 @@ final class StatusMenu {
         code.handler = actions.copyCode
         replace.handler = actions.replaceCode
         command.handler = actions.toggleCommandKey
+        share.handler = actions.toggleControllers
         speedItems = Self.speeds.map { percent in
             (percent, ActionItem("\(percent)%") { actions.selectPointerSpeed(percent) })
         }
@@ -65,6 +71,8 @@ final class StatusMenu {
         }
         [enabled, control, toggle, permission, code, replace, command].forEach(menu.addItem)
         menu.addItem(Self.submenu("Pointer speed", speedItems.map(\.1)))
+        menu.addItem(.separator())
+        [share, controllers].forEach(menu.addItem)
         menu.addItem(.separator())
         ([audio] + audioDetails).forEach(menu.addItem)
         menu.addItem(Self.submenu("Audio buffer", bufferItems.map(\.1)))
@@ -83,6 +91,9 @@ final class StatusMenu {
         permission.isHidden = !state.needsPermission
         code.title = "Pairing code: \(state.pairingCode)  (click to copy)"
         command.state = state.commandActsAsControl ? .on : .off
+        share.state = state.sharesControllers ? .on : .off
+        controllers.title = state.controllers.isEmpty
+            ? "No controllers connected to the Mac" : "Controllers: " + state.controllers.joined(separator: ", ")
         audio.title = state.audio
         for (index, line) in audioDetails.enumerated() {
             line.isHidden = index >= state.audioDetails.count

@@ -1,6 +1,6 @@
 # Protocol
 
-Everything uses port 47800: UDP for discovery and audio, TCP for keyboard and mouse.
+Everything uses port 47800: UDP for discovery and audio, TCP for keyboard, mouse and gamepad.
 All integers are little-endian.
 
 ## Discovery
@@ -32,7 +32,7 @@ The packet size is fixed within a stream, so a packet starts at frame `sequence 
 - A packet that cannot be recovered is faded to silence.
 - The Mac stays with one sender until it has been silent for 2 s.
 
-## Keyboard and mouse (TCP, PC connects to the Mac)
+## Control (TCP, PC connects to the Mac)
 
 The shared key is `SHA-256("tandemdesk:" + code)`, where `code` is the 16 character pairing code shown on the Mac.
 The code is uppercase, without separators, over the alphabet `ABCDEFGHJKLMNPQRSTUVWXYZ23456789`: 80 bits of entropy.
@@ -68,6 +68,19 @@ Five bytes: type (1), first (int16), second (int16).
 | 6 | leave | | |
 | 7 | ping, every 300 ms | | |
 | 8 | pong | | |
+| 9 | gamepad buttons and triggers | button bits | left trigger + right trigger × 256 |
+| 10 | gamepad left stick | x | y, up is positive |
+| 11 | gamepad right stick, completes the state | x | y, up is positive |
+| 12 | gamepad detached | | |
+
+### Gamepad
+
+The Mac merges every connected controller into one state and sends it as messages 9, 10 and 11, on each change and
+every 100 ms. The PC applies the state when message 11 arrives. Gamepad messages do not depend on `enter` and `leave`.
+The PC removes its virtual pad on message 12, when the connection ends, and when no state has arrived for 500 ms.
+
+Button bits from 0: A, B, X, Y, left shoulder, right shoulder, view, menu, guide, left stick, right stick, up, down,
+left, right. Sticks are int16, triggers are 0 to 255.
 
 The Mac gives a connection 3 s to finish the handshake and keeps one session; a newer one replaces it.
 The Mac drops a session that is silent for 1.2 s and takes input back. The PC drops it after 2 s and releases every

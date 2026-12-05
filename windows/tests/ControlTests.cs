@@ -30,6 +30,34 @@ namespace TandemDesk.Tests
         }
     }
 
+    // Recording gamepad
+    class RecordingGamepad : IGamepad
+    {
+        public readonly List<string> Events = new List<string>();
+        public Action<string> Written = delegate { };
+        bool isAttached;
+
+        public void Submit(byte[] report)
+        {
+            isAttached = true;
+            Record("pad " + BitConverter.ToString(report).Replace("-", ""));
+        }
+
+        public void Detach()
+        {
+            if (!isAttached) return;
+            isAttached = false;
+            Record("pad detach");
+        }
+
+        void Record(string text)
+        {
+            if (Events.Count > 0 && Events[Events.Count - 1] == text) return;
+            Events.Add(text);
+            Written(text);
+        }
+    }
+
     // Control tests
     static class ControlTests
     {
@@ -40,6 +68,35 @@ namespace TandemDesk.Tests
             OpensOnlyAuthenticFrames();
             ValidatesUserInput();
             SurvivesCodeChangesWhileConnecting();
+            BuildsGamepadReports();
+        }
+
+        static void BuildsGamepadReports()
+        {
+            RecordingGamepad gamepad = new RecordingGamepad();
+            GamepadState state = new GamepadState(gamepad);
+            state.Apply(Message(MessageType.PadButtons, 0, 0));
+            state.Apply(Message(MessageType.PadLeftStick, 0, 0));
+            state.Apply(Message(MessageType.PadRightStick, 0, 0));
+            Check.That("an idle pad is centered", gamepad.Events[0] == "pad 010080FF7F0080FF7F0000000000000000");
+            state.Apply(Message(MessageType.PadButtons, 0x4001, unchecked((short)0x00FF)));
+            state.Apply(Message(MessageType.PadLeftStick, 32767, 32767));
+            state.Apply(Message(MessageType.PadRightStick, -32767, -32767));
+            Check.That("sticks, triggers, hat and buttons are mapped",
+                gamepad.Events[1] == "pad 01FFFF00000100FEFFFF03000003010000");
+            state.Apply(Message(MessageType.PadButtons, 0x07FE, unchecked((short)0xFF00)));
+            state.Apply(Message(MessageType.PadRightStick, 0, 0));
+            Check.That("every button has its own bit",
+                gamepad.Events[2].EndsWith("0000FF0300" + "DA7C" + "00"));
+            state.Apply(Message(MessageType.PadDetach, 0, 0));
+            Check.That("detaching removes the pad", gamepad.Events[3] == "pad detach");
+            Check.That("keyboard messages are not taken", !state.Apply(Message(MessageType.Key, 30, 2)));
+            state.Apply(Message(MessageType.PadRightStick, 100, 0));
+            state.ReleaseIfSilent();
+            Check.That("a fresh state is kept", gamepad.Events.Count == 5);
+            Thread.Sleep(600);
+            state.ReleaseIfSilent();
+            Check.That("a silent pad is released", gamepad.Events.Count == 6 && gamepad.Events[5] == "pad detach");
         }
 
         static void SurvivesCodeChangesWhileConnecting()
@@ -47,7 +104,7 @@ namespace TandemDesk.Tests
             Status status = new Status();
             status.MacAddress = IPAddress.Parse("10.255.255.1");
             PairingCode code = PairingCode.Parse("ABCDEFGHJKLMNPQR");
-            ControlClient client = new ControlClient(status, new RecordingInjector(), code, Wire.Port);
+            ControlClient client = new ControlClient(status, new RecordingInjector(), new RecordingGamepad(), code, Wire.Port);
             client.Start();
             for (int i = 0; i < 40; i++)
             {

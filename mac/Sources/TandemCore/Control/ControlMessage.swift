@@ -8,6 +8,10 @@ public enum ControlMessage: Equatable, Sendable {
     case leave
     case ping
     case pong
+    case padButtons(PadButtons, leftTrigger: UInt8, rightTrigger: UInt8)
+    case padLeftStick(x: Int16, y: Int16)
+    case padRightStick(x: Int16, y: Int16)
+    case padDetach
 
     static let size = 5
 
@@ -21,6 +25,11 @@ public enum ControlMessage: Equatable, Sendable {
         case .leave: (6, 0, 0)
         case .ping: (7, 0, 0)
         case .pong: (8, 0, 0)
+        case let .padButtons(buttons, leftTrigger, rightTrigger):
+            (9, Int16(bitPattern: buttons.rawValue), Int16(bitPattern: UInt16(leftTrigger) | UInt16(rightTrigger) << 8))
+        case let .padLeftStick(x, y): (10, x, y)
+        case let .padRightStick(x, y): (11, x, y)
+        case .padDetach: (12, 0, 0)
         }
         var data = [type]
         data.appendLittleEndian(first)

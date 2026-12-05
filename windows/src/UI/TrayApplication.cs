@@ -20,6 +20,7 @@ namespace TandemDesk.UI
         readonly ToolStripMenuItem formatLine = Label();
         readonly ToolStripMenuItem statisticsLine = Label();
         readonly ToolStripMenuItem controlLine = Label();
+        readonly ToolStripMenuItem gamepadLine = Label();
         readonly ToolStripMenuItem automatic = new ToolStripMenuItem("Find the Mac automatically");
         readonly ToolStripMenuItem manual = new ToolStripMenuItem();
         readonly ToolStripMenuItem startup = new ToolStripMenuItem("Start with Windows");
@@ -58,7 +59,7 @@ namespace TandemDesk.UI
             startup.Click += delegate { settings.StartsWithWindows = !settings.StartsWithWindows; Render(); };
             menu.Items.AddRange(new ToolStripItem[]
             {
-                audioLine, formatLine, statisticsLine, controlLine, new ToolStripSeparator(),
+                audioLine, formatLine, statisticsLine, controlLine, gamepadLine, new ToolStripSeparator(),
                 pairing, automatic, manual, startup, new ToolStripSeparator()
             });
             menu.Items.Add("Quit", null, delegate { ExitThread(); });
@@ -77,6 +78,7 @@ namespace TandemDesk.UI
             formatLine.Text = status.CaptureFormat != null ? status.CaptureFormat + ", sent as 32-bit float" : "No audio device";
             statisticsLine.Text = "Resent packets " + status.ResentPackets + ", capture glitches " + status.CaptureGlitches;
             controlLine.Text = "Keyboard and mouse: " + Describe(status.Control);
+            gamepadLine.Text = "Controller: " + Describe(status.Gamepad);
             automatic.Checked = address == null;
             manual.Checked = address != null;
             manual.Text = address != null ? "Mac address: " + address + "..." : "Set the Mac address...";
@@ -142,6 +144,17 @@ namespace TandemDesk.UI
             ToolStripMenuItem item = new ToolStripMenuItem();
             item.Enabled = false;
             return item;
+        }
+
+        static string Describe(GamepadStatus gamepad)
+        {
+            switch (gamepad)
+            {
+                case GamepadStatus.Active: return "shared from the Mac";
+                case GamepadStatus.DriverMissing: return "the gamepad driver is not installed";
+                case GamepadStatus.Failed: return "the gamepad driver is not responding";
+                default: return "none shared from the Mac";
+            }
         }
 
         static string Describe(ControlState state)

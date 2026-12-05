@@ -29,6 +29,7 @@ No cables, no hardware switch, no account, no server. Two small native apps talk
 |---|---|
 | **Hear the PC on your Mac** | Windows system audio plays on the Mac's current output, mixed with everything else the Mac plays. |
 | **One keyboard and trackpad** | Pointer, clicks, dragging, two-finger scrolling and the keyboard, with familiar shortcuts such as ⌘C, ⌘V and ⌘Tab. |
+| **Two controllers, one player** | Gamepads connected to the Mac reach the PC as a single virtual pad, so two people can play one character. Needs the [gamepad driver](#shared-controllers). |
 | **Instant switching** | Double-tap the right ⌘ key to move to the PC and back. A banner shows where your input goes. |
 | **Off in one gesture** | Hold the right ⌘ key to switch the whole app off, and again to bring it back. |
 | **Never stranded** | If the PC stops answering, input returns to the Mac in about a second. |
@@ -110,6 +111,28 @@ Keys are sent as scan codes, so the layout selected in Windows decides what they
 | Mac | **New pairing code** | Revokes the old code. Enter the new one on the PC. |
 | PC | **Set the Mac address…** | Skips discovery and connects to one address. |
 | PC | **Start with Windows** | Launches TandemDesk when you sign in. |
+
+## Shared controllers
+
+Connect two (or more) controllers to the Mac over Bluetooth. TandemDesk merges them and the PC sees one controller:
+
+| Input | Rule |
+|---|---|
+| Buttons | Pressed if anyone presses them |
+| Sticks | Added together and limited to full deflection, so opposite directions cancel |
+| Triggers | The one pressed further wins |
+| Drift | Each stick has its own dead zone before merging |
+
+The PC needs Windows 11 and the driver in [`windows/driver`](windows/driver). Windows ships no way to create a controller that XInput
+games can see, so TandemDesk brings its own user mode driver. Building it needs the Visual Studio C++ compiler, the
+Windows SDK and the Windows Driver Kit of the same version. Then run `windows\driver\setup.cmd` as administrator.
+
+The script builds the driver, signs it with a certificate created on your PC, deletes the private key and adds the
+public certificate to the trusted stores of that PC. `windows\driver\remove.cmd` undoes both. Read the scripts before
+running them. While it is installed, any program run by a signed in user of that PC can send gamepad input through it.
+Games with anti-cheat software may refuse virtual controllers. Vibration is not forwarded.
+
+Turn the feature off with **Share controllers with the PC as one** in the Mac menu.
 
 ## How it works
 
@@ -223,6 +246,7 @@ automated tests.
 | [`mac/Sources/TandemCore`](mac/Sources/TandemCore) | Audio buffering, networking, encryption, input translation |
 | [`mac/Sources/TandemDesk`](mac/Sources/TandemDesk) | The menu bar app |
 | [`windows/src`](windows/src) | Capture, networking, input injection, tray app |
+| [`windows/driver`](windows/driver) | Virtual gamepad driver and its install scripts |
 
 ## License
 

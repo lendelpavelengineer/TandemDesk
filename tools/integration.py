@@ -179,6 +179,20 @@ def control_scenarios(probe):
                 "key 1D 1", "key 2E 1", "key 2E 0", "key 1D 0", "key 4Be 1", "key 4Be 0"]
     check("control: input arrives once and in order", events(pc, start) == expected, events(pc, start))
 
+    shared = "pad " "01" "0080" "0000" "0100" "FF7F" "0000" "0000" "00" "0100" "00"
+    start = len(pc)
+    tell(server, "pads")
+    time.sleep(1.5)
+    check("control: two pads reach the PC as one, and silence releases them",
+          events(pc, start) == [shared, "pad detach"], events(pc, start))
+    start = len(pc)
+    tell(server, "pads")
+    tell(server, "unplug")
+    time.sleep(0.25)
+    check("control: unplugging the pads removes the virtual one at once",
+          events(pc, start) == [shared, "pad detach"], events(pc, start))
+    time.sleep(1)
+
     released = sorted(["key 11 0", "key 2A 0", "button 1 0"])
     start = len(pc)
     tell(server, "hold")
