@@ -18,10 +18,39 @@ jobs:
       - name: Build the app
         run: mac/scripts/build-app.sh
 
-  windows:
-    runs-on: windows-latest
+  driver:
+    runs-on: windows-2025
     steps:
       - uses: actions/checkout@v4
+      - name: Fetch the Windows Driver Kit
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:RUNNER_TEMP 'wdk'
+          New-Item -ItemType Directory -Force -Path $root | Out-Null
+          $archive = Join-Path $root 'wdk.zip'
+          Invoke-WebRequest 'https://www.nuget.org/api/v2/package/Microsoft.Windows.WDK.x64/10.0.26100.6584' -OutFile $archive
+          Expand-Archive -Path $archive -DestinationPath $root -Force
+          "WDK_ROOT=$root" >> $env:GITHUB_ENV
+      - name: Build the gamepad driver
+        shell: pwsh
+        run: ./windows/driver/build.ps1 -WdkRoot $env:WDK_ROOT
+      - name: Package and sign it
+        shell: pwsh
+        run: ./windows/driver/package.ps1 -WdkRoot $env:WDK_ROOT
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gamepad-driver
+          path: windows/driver/build/package
+
+  windows:
+    needs: driver
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: gamepad-driver
+          path: windows/driver/build/package
       - name: Test
         shell: cmd
         run: windows\test.cmd
@@ -32,3 +61,41 @@ jobs:
         with:
           name: TandemDesk-windows
           path: windows/build/TandemDesk.exe
+
+  driver-install:
+    needs: windows
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: TandemDesk-windows
+          path: windows/build
+      - name: Install the driver the way a user does
+        shell: pwsh
+        run: |
+          $process = Start-Process -FilePath .\windows\build\TandemDesk.exe -ArgumentList '--install-driver','--quiet' -Wait -PassThru
+          Write-Host "Exit code: $($process.ExitCode)"
+          $log = Join-Path $env:ProgramData 'TandemDesk\driver-install.log'
+          if (Test-Path $log) { Get-Content $log }
+          if ($process.ExitCode -ne 0) { throw "The installer returned $($process.ExitCode)" }
+      - name: Check the gamepad
+        shell: pwsh
+        run: ./windows/driver/check.ps1 -NoReport
+      - name: Show the controller stack
+        if: always()
+        shell: pwsh
+        run: |
+          $drivers = Get-ChildItem C:\Windows\System32\drivers -Filter 'xinput*' -ErrorAction SilentlyContinue
+          Write-Host ("xinput drivers: " + (($drivers | Select-Object -ExpandProperty Name) -join ', '))
+          $infs = Get-ChildItem C:\Windows\INF -Filter 'xinput*' -ErrorAction SilentlyContinue
+          Write-Host ("xinput infs: " + (($infs | Select-Object -ExpandProperty Name) -join ', '))
+          Get-CimInstance Win32_PnPEntity -ErrorAction SilentlyContinue |
+            Where-Object { $_.PNPDeviceID -match 'TANDEMPAD|VID_045E' } |
+            Format-Table PNPDeviceID, Name, Status -AutoSize | Out-String -Width 300
+      - name: Remove the driver again
+        if: always()
+        shell: pwsh
+        run: |
+          $process = Start-Process -FilePath .\windows\build\TandemDesk.exe -ArgumentList '--uninstall-driver','--quiet' -Wait -PassThru
+          Write-Host "Exit code: $($process.ExitCode)"

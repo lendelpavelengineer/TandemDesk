@@ -7,6 +7,7 @@ using Microsoft.Win32;
 using TandemDesk.Audio;
 using TandemDesk.Control;
 using TandemDesk.Network;
+using TandemDesk.Setup;
 using TandemDesk.UI;
 
 namespace TandemDesk
@@ -23,8 +24,10 @@ namespace TandemDesk
         static extern bool SetProcessDPIAware();
 
         [STAThread]
-        static void Main(string[] arguments)
+        static int Main(string[] arguments)
         {
+            if (arguments.Length > 0 && DriverInstall.IsCommand(arguments[0]))
+                return DriverInstall.Run(arguments);
             bool isFirstInstance;
             using (new Mutex(true, "TandemDesk", out isFirstInstance))
             {
@@ -33,15 +36,17 @@ namespace TandemDesk
                 if (!isFirstInstance)
                 {
                     MessageBox.Show("TandemDesk is already running. Look for its icon next to the clock.", "TandemDesk");
-                    return;
+                    return 1;
                 }
                 Run(arguments);
             }
+            return 0;
         }
 
         static void Run(string[] arguments)
         {
             Settings settings = new Settings();
+            AskForDriver(settings);
             IPAddress address = settings.MacAddress;
             if (arguments.Length > 0 && !Wire.TryParseAddress(arguments[0], out address))
             {
@@ -56,6 +61,18 @@ namespace TandemDesk
             control.Start();
             SystemEvents.SessionEnding += delegate { control.Stop(); };
             Application.Run(new TrayApplication(settings, status, streamer, control, address));
+        }
+
+        static void AskForDriver(Settings settings)
+        {
+            if (!DriverPackage.IsEmbedded || DriverGamepad.IsInstalled || settings.DriverPromptAnswered) return;
+            settings.DriverPromptAnswered = true;
+            DialogResult answer = MessageBox.Show(
+                "Share the controllers connected to the Mac with this PC?\n\n" +
+                "TandemDesk installs its own virtual gamepad driver. Windows asks for administrator rights once. " +
+                "Audio, keyboard and mouse work without it.",
+                "TandemDesk", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+            if (answer == DialogResult.Yes) DriverInstall.InstallElevated();
         }
 
         static void EnableDpiAwareness()

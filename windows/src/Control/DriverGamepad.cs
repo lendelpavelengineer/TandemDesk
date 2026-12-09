@@ -38,6 +38,17 @@ namespace TandemDesk.Control
             this.status = status;
         }
 
+        public static bool IsInstalled
+        {
+            get
+            {
+                Guid guid = Interface;
+                char[] paths = new char[MaximumPath];
+                if (CM_Get_Device_Interface_List(ref guid, null, paths, paths.Length, 0) != 0) return false;
+                return Array.IndexOf(paths, '\0') > 0;
+            }
+        }
+
         public void Submit(byte[] report)
         {
             if (device == null && !Open()) return;

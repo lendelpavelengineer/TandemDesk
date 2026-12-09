@@ -16,6 +16,7 @@ namespace TandemDesk
         const string StartupName = "TandemDesk";
         const string AddressValue = "MacAddress";
         const string CodeValue = "PairingCode";
+        const string DriverValue = "DriverPromptAnswered";
 
         public IPAddress MacAddress
         {
@@ -45,6 +46,16 @@ namespace TandemDesk
                 byte[] data = ProtectedData.Protect(Encoding.UTF8.GetBytes(value.Value), null, DataProtectionScope.CurrentUser);
                 Write(CodeValue, data, RegistryValueKind.Binary);
             }
+        }
+
+        public bool DriverPromptAnswered
+        {
+            get
+            {
+                object value = Read(DriverValue);
+                return value is int && (int)value != 0;
+            }
+            set { Write(DriverValue, value ? 1 : 0, RegistryValueKind.DWord); }
         }
 
         public bool StartsWithWindows
