@@ -49,7 +49,6 @@ namespace TandemDesk.Setup
         [DllImport("setupapi.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         static extern bool SetupDiGetINFClass(string path, out Guid classGuid, StringBuilder className, int classNameSize,
             out int required);
-
         [DllImport("setupapi.dll", SetLastError = true)]
         static extern IntPtr SetupDiCreateDeviceInfoList(ref Guid classGuid, IntPtr parent);
 
@@ -70,6 +69,27 @@ namespace TandemDesk.Setup
         [DllImport("newdev.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         static extern bool UpdateDriverForPlugAndPlayDevices(IntPtr parent, string hardwareId, string path, int flags,
             out bool reboot);
+
+        [DllImport("ntdll.dll")]
+        static extern int RtlGetVersion(byte[] version);
+
+        // A .NET Framework program without a manifest reports 6.2 from Environment.OSVersion, so ask ntdll instead
+        static int WindowsBuild
+        {
+            get
+            {
+                byte[] version = new byte[284];
+                BitConverter.GetBytes(version.Length).CopyTo(version, 0);
+                try
+                {
+                    if (RtlGetVersion(version) == 0 && BitConverter.ToInt32(version, 12) > 0)
+                        return BitConverter.ToInt32(version, 12);
+                }
+                catch (DllNotFoundException) { }
+                catch (EntryPointNotFoundException) { }
+                return Environment.OSVersion.Version.Build;
+            }
+        }
 
         public static bool IsAdministrator
         {
@@ -103,7 +123,7 @@ namespace TandemDesk.Setup
                 message = "This build does not contain the gamepad driver.";
                 return InstallResult.PackageMissing;
             }
-            if (Environment.OSVersion.Version.Build < MinimumBuild)
+            if (WindowsBuild < MinimumBuild)
             {
                 message = "The gamepad driver needs Windows 11. Audio and input work without it.";
                 return InstallResult.Unsupported;
