@@ -22,22 +22,21 @@ jobs:
     runs-on: windows-2025
     steps:
       - uses: actions/checkout@v4
-      - name: Show the kits
+      - name: Fetch the Windows Driver Kit
         shell: pwsh
         run: |
-          $kits = "${env:ProgramFiles(x86)}\Windows Kits\10"
-          Get-ChildItem "$kits\Include" -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name
-          Get-ChildItem "$kits\Lib" -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name
-          foreach ($f in 'vhf.h','VhfUm.lib','WdfDriverStubUm.lib','Inf2Cat.exe','signtool.exe') {
-            $found = Get-ChildItem "$kits" -Recurse -Filter $f -ErrorAction SilentlyContinue | Select-Object -First 3 -ExpandProperty FullName
-            Write-Host "$f -> $($found -join '; ')"
-          }
+          $root = Join-Path $env:RUNNER_TEMP 'wdk'
+          New-Item -ItemType Directory -Force -Path $root | Out-Null
+          $archive = Join-Path $root 'wdk.zip'
+          Invoke-WebRequest 'https://www.nuget.org/api/v2/package/Microsoft.Windows.WDK.x64/10.0.26100.6584' -OutFile $archive
+          Expand-Archive -Path $archive -DestinationPath $root -Force
+          "WDK_ROOT=$root" >> $env:GITHUB_ENV
       - name: Build the gamepad driver
         shell: pwsh
-        run: ./windows/driver/build.ps1
+        run: ./windows/driver/build.ps1 -WdkRoot $env:WDK_ROOT
       - name: Package and sign it
         shell: pwsh
-        run: ./windows/driver/package.ps1
+        run: ./windows/driver/package.ps1 -WdkRoot $env:WDK_ROOT
       - uses: actions/upload-artifact@v4
         with:
           name: gamepad-driver

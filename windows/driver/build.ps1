@@ -1,3 +1,4 @@
+param([string]$WdkRoot = '')
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 
@@ -11,34 +12,61 @@ $msvc = Get-ChildItem (Join-Path $studio 'VC\Tools\MSVC') -Directory |
     Select-Object -First 1 -ExpandProperty FullName
 $compiler = Join-Path $msvc 'bin\Hostx64\x64\cl.exe'
 
-# Windows kits
-$kits = "${env:ProgramFiles(x86)}\Windows Kits\10"
-$version = Get-ChildItem (Join-Path $kits 'Include') -Directory |
-    Where-Object {
-        (Test-Path (Join-Path $_.FullName 'um\windows.h')) -and
-        (Test-Path (Join-Path $_.FullName 'shared\vhf.h')) -and
-        (Test-Path (Join-Path $kits "Lib\$($_.Name)\um\x64\VhfUm.lib"))
-    } |
+# Windows kits. The SDK comes with Visual Studio; the WDK is either installed next to it or unpacked from its NuGet
+# package, which keeps everything under a "c" directory.
+$sdk = "${env:ProgramFiles(x86)}\Windows Kits\10"
+$kits = @($sdk)
+foreach ($root in @($WdkRoot)) {
+    if (-not $root) { continue }
+    $kits += $root
+    $kits += (Join-Path $root 'c')
+}
+if (Test-Path (Join-Path $sdk 'c\Include')) { $kits += (Join-Path $sdk 'c') }
+
+$version = Get-ChildItem (Join-Path $sdk 'Include') -Directory -ErrorAction SilentlyContinue |
+    Where-Object { Test-Path (Join-Path $_.FullName 'um\windows.h') } |
     Sort-Object { [version]$_.Name } -Descending |
     Select-Object -First 1 -ExpandProperty Name
-if (-not $version) { throw 'No Windows kit has both the SDK and the WDK of the same version.' }
-Write-Host "MSVC: $msvc"
-Write-Host "Windows kit: $version"
+if (-not $version) { throw 'The Windows SDK is not installed.' }
 
-$include = Join-Path $kits "Include\$version"
-$library = Join-Path $kits "Lib\$version"
+$wdkInclude = $null
+$wdkLibrary = $null
+$wdkVersion = $null
+foreach ($kit in $kits) {
+    if (-not (Test-Path $kit)) { continue }
+    if (-not $wdkInclude -and (Test-Path (Join-Path $kit 'Include\wdf\umdf\2.15'))) { $wdkInclude = $kit }
+    if ($wdkVersion) { continue }
+    $found = Get-ChildItem (Join-Path $kit 'Lib') -Directory -ErrorAction SilentlyContinue |
+        Where-Object { Test-Path (Join-Path $_.FullName 'um\x64\VhfUm.lib') } |
+        Sort-Object { [version]$_.Name } -Descending |
+        Select-Object -First 1 -ExpandProperty Name
+    if ($found) {
+        $wdkVersion = $found
+        $wdkLibrary = $kit
+    }
+}
+if (-not $wdkInclude -or -not $wdkLibrary) {
+    throw 'The Windows Driver Kit was not found. Install it or pass -WdkRoot with the unpacked NuGet package.'
+}
+Write-Host "MSVC: $msvc"
+Write-Host "SDK: $version"
+Write-Host "WDK: $wdkLibrary"
+
+$include = Join-Path $sdk "Include\$version"
+$library = Join-Path $sdk "Lib\$version"
 $env:INCLUDE = @(
     (Join-Path $msvc 'include'),
     (Join-Path $include 'ucrt'),
     (Join-Path $include 'um'),
     (Join-Path $include 'shared'),
-    (Join-Path $kits 'Include\wdf\umdf\2.15')
+    (Join-Path $wdkInclude 'Include\wdf\umdf\2.15')
 ) -join ';'
 $env:LIB = @(
     (Join-Path $msvc 'lib\x64'),
     (Join-Path $library 'ucrt\x64'),
     (Join-Path $library 'um\x64'),
-    (Join-Path $kits 'Lib\wdf\umdf\x64\2.15')
+    (Join-Path $wdkLibrary "Lib\$wdkVersion\um\x64"),
+    (Join-Path $wdkLibrary 'Lib\wdf\umdf\x64\2.15')
 ) -join ';'
 
 # Build

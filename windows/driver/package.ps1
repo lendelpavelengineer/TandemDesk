@@ -1,6 +1,8 @@
+param([string]$WdkRoot = '')
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 . .\tools.ps1
+Add-KitRoot $WdkRoot
 
 $build = Join-Path $PSScriptRoot 'build'
 $dll = Join-Path $build 'TandemPad.dll'
