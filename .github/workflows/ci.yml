@@ -22,6 +22,16 @@ jobs:
     runs-on: windows-2025
     steps:
       - uses: actions/checkout@v4
+      - name: Show the kits
+        shell: pwsh
+        run: |
+          $kits = "${env:ProgramFiles(x86)}\Windows Kits\10"
+          Get-ChildItem "$kits\Include" -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name
+          Get-ChildItem "$kits\Lib" -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name
+          foreach ($f in 'vhf.h','VhfUm.lib','WdfDriverStubUm.lib','Inf2Cat.exe','signtool.exe') {
+            $found = Get-ChildItem "$kits" -Recurse -Filter $f -ErrorAction SilentlyContinue | Select-Object -First 3 -ExpandProperty FullName
+            Write-Host "$f -> $($found -join '; ')"
+          }
       - name: Build the gamepad driver
         shell: pwsh
         run: ./windows/driver/build.ps1
