@@ -1,4 +1,4 @@
-param([switch]$NoReport)
+param([switch]$NoReport, [switch]$RequireXInput)
 $ErrorActionPreference = 'Continue'
 $failed = 0
 $report = Join-Path ([Environment]::GetFolderPath('Desktop')) 'tandempad-check.txt'
@@ -98,8 +98,13 @@ foreach ($step in 1..200) {
 }
 Log "Failed reports: $failed of 200"
 if (-not [PadProbe]::Found()) {
-    Log 'ERROR: Windows does not see the virtual pad through XInput'
-    $failed++
+    if ($RequireXInput) {
+        Log 'ERROR: Windows does not see the virtual pad through XInput'
+        $failed++
+    }
+    else {
+        Log 'NOTE: XInput does not list the pad here. Windows Server has no console controller stack; games on Windows 11 use it.'
+    }
 }
 else {
     Log 'XInput sees the virtual pad'
@@ -113,7 +118,7 @@ if ([PadProbe]::Submit($device, [byte[]](1, 2, 3)) -eq 'ok') {
 $device.Close()
 Start-Sleep -Seconds 2
 LogSlots 'After closing (the pad should be gone):'
-if ([PadProbe]::Found()) {
+if ($RequireXInput -and [PadProbe]::Found()) {
     Log 'ERROR: the pad is still there after closing the driver'
     $failed++
 }

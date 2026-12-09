@@ -82,6 +82,15 @@ jobs:
       - name: Check the gamepad
         shell: pwsh
         run: ./windows/driver/check.ps1 -NoReport
+      - name: Show the controller stack
+        if: always()
+        shell: pwsh
+        run: |
+          Get-PnpDevice -PresentOnly -ErrorAction SilentlyContinue |
+            Where-Object { $_.InstanceId -match 'TANDEMPAD|VID_045E' -or $_.Class -eq 'XnaComposite' } |
+            Format-Table Status, Class, FriendlyName, InstanceId -AutoSize | Out-String -Width 300
+          Get-ChildItem C:\Windows\System32\drivers -Filter 'xinput*' -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name
+          Get-ChildItem C:\Windows\INF -Filter 'xinput*' -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name
       - name: Remove the driver again
         if: always()
         shell: pwsh
