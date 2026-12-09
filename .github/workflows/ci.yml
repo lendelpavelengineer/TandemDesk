@@ -86,11 +86,13 @@ jobs:
         if: always()
         shell: pwsh
         run: |
-          Get-PnpDevice -PresentOnly -ErrorAction SilentlyContinue |
-            Where-Object { $_.InstanceId -match 'TANDEMPAD|VID_045E' -or $_.Class -eq 'XnaComposite' } |
-            Format-Table Status, Class, FriendlyName, InstanceId -AutoSize | Out-String -Width 300
-          Get-ChildItem C:\Windows\System32\drivers -Filter 'xinput*' -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name
-          Get-ChildItem C:\Windows\INF -Filter 'xinput*' -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name
+          $drivers = Get-ChildItem C:\Windows\System32\drivers -Filter 'xinput*' -ErrorAction SilentlyContinue
+          Write-Host ("xinput drivers: " + (($drivers | Select-Object -ExpandProperty Name) -join ', '))
+          $infs = Get-ChildItem C:\Windows\INF -Filter 'xinput*' -ErrorAction SilentlyContinue
+          Write-Host ("xinput infs: " + (($infs | Select-Object -ExpandProperty Name) -join ', '))
+          Get-CimInstance Win32_PnPEntity -ErrorAction SilentlyContinue |
+            Where-Object { $_.PNPDeviceID -match 'TANDEMPAD|VID_045E' } |
+            Format-Table PNPDeviceID, Name, Status -AutoSize | Out-String -Width 300
       - name: Remove the driver again
         if: always()
         shell: pwsh

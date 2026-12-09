@@ -97,6 +97,10 @@ foreach ($step in 1..200) {
     Start-Sleep -Milliseconds 10
 }
 Log "Failed reports: $failed of 200"
+$devices = Get-CimInstance Win32_PnPEntity -ErrorAction SilentlyContinue |
+    Where-Object { $_.PNPDeviceID -match 'TANDEMPAD|VID_045E' }
+foreach ($found in $devices) { Log ("  device: " + $found.PNPDeviceID + " | " + $found.Name + " | " + $found.Status) }
+if (-not $devices) { Log '  device: Windows lists no TANDEMPAD or VID_045E device while the driver is open' }
 if (-not [PadProbe]::Found()) {
     if ($RequireXInput) {
         Log 'ERROR: Windows does not see the virtual pad through XInput'
