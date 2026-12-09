@@ -33,7 +33,7 @@ namespace TandemDesk.Setup
         const int HardwareIdProperty = 0x00000001;
         const int RegisterDevice = 0x00000019;
         const int ForceInstall = 0x00000001;
-        const int NonInteractive = 0x00000010;
+        const int NonInteractive = 0x00000004;
         static readonly IntPtr Invalid = new IntPtr(-1);
         static readonly TimeSpan AppearanceTimeout = TimeSpan.FromSeconds(15);
 
