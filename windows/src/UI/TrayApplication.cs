@@ -5,6 +5,7 @@ using System.Windows.Forms;
 using TandemDesk.Audio;
 using TandemDesk.Control;
 using TandemDesk.Network;
+using TandemDesk.Setup;
 
 namespace TandemDesk.UI
 {
@@ -21,6 +22,7 @@ namespace TandemDesk.UI
         readonly ToolStripMenuItem statisticsLine = Label();
         readonly ToolStripMenuItem controlLine = Label();
         readonly ToolStripMenuItem gamepadLine = Label();
+        readonly ToolStripMenuItem driver = new ToolStripMenuItem("Install the gamepad driver...");
         readonly ToolStripMenuItem automatic = new ToolStripMenuItem("Find the Mac automatically");
         readonly ToolStripMenuItem manual = new ToolStripMenuItem();
         readonly ToolStripMenuItem startup = new ToolStripMenuItem("Start with Windows");
@@ -57,13 +59,14 @@ namespace TandemDesk.UI
             automatic.Click += delegate { UseAddress(null); };
             manual.Click += delegate { AskOnce(AskAddress); };
             startup.Click += delegate { settings.StartsWithWindows = !settings.StartsWithWindows; Render(); };
+            driver.Click += delegate { AskOnce(InstallDriver); };
             menu.Items.AddRange(new ToolStripItem[]
             {
                 audioLine, formatLine, statisticsLine, controlLine, gamepadLine, new ToolStripSeparator(),
-                pairing, automatic, manual, startup, new ToolStripSeparator()
+                driver, pairing, automatic, manual, startup, new ToolStripSeparator()
             });
             menu.Items.Add("Quit", null, delegate { ExitThread(); });
-            menu.Opening += delegate { Render(); };
+            menu.Opening += delegate { driver.Visible = DriverPackage.IsEmbedded && !DriverGamepad.IsInstalled; Render(); };
             return menu;
         }
 
@@ -107,6 +110,15 @@ namespace TandemDesk.UI
             }
             settings.PairingCode = code;
             control.UseCode(code);
+        }
+
+        void InstallDriver()
+        {
+            DialogResult answer = MessageBox.Show(
+                "TandemDesk will install its own virtual gamepad driver, so the controllers connected to the Mac reach this PC.\n\n" +
+                "Windows asks for administrator rights once. Audio, keyboard and mouse keep working while it happens.",
+                "TandemDesk", MessageBoxButtons.OKCancel, MessageBoxIcon.Question);
+            if (answer == DialogResult.OK) DriverInstall.InstallElevated();
         }
 
         void AskAddress()

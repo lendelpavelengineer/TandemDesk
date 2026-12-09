@@ -60,9 +60,13 @@ open /Applications/TandemDesk.app
 
 A speaker icon appears in the menu bar.
 
-### 2. Build the Windows app
+### 2. Run the Windows app
 
-On the PC, get the repository (for example with **Code → Download ZIP**), then run:
+Download `TandemDesk.exe` from [Releases](../../releases) and run it. The file is not code signed, so SmartScreen
+asks once: **More info → Run anyway**. The gamepad driver is inside the same file and is installed from the tray menu,
+or by the question that appears on the first start; it needs Windows 11 and administrator rights once.
+
+To build it yourself instead, get the repository (for example with **Code → Download ZIP**), then run:
 
 ```bat
 windows\build.cmd
@@ -123,14 +127,17 @@ Connect two (or more) controllers to the Mac over Bluetooth. TandemDesk merges t
 | Triggers | The one pressed further wins |
 | Drift | Each stick has its own dead zone before merging |
 
-The PC needs Windows 11 and the driver in [`windows/driver`](windows/driver). Windows ships no way to create a controller that XInput
-games can see, so TandemDesk brings its own user mode driver. Building it needs the Visual Studio C++ compiler, the
-Windows SDK and the Windows Driver Kit of the same version. Then run `windows\driver\setup.cmd` as administrator.
+The PC needs Windows 11. Windows ships no way to create a controller that XInput games can see, so TandemDesk brings
+its own user mode driver. The release already contains it: **Install the gamepad driver…** in the tray menu, or the
+question on the first start, installs it in one step with administrator rights. Nothing else has to be downloaded.
 
-The script builds the driver, signs it with a certificate created on your PC, deletes the private key and adds the
-public certificate to the trusted stores of that PC. `windows\driver\remove.cmd` undoes both. Read the scripts before
-running them. While it is installed, any program run by a signed in user of that PC can send gamepad input through it.
-Games with anti-cheat software may refuse virtual controllers. Vibration is not forwarded.
+For a build from source, `windows\driver\setup.cmd` as administrator compiles the driver in
+[`windows/driver`](windows/driver), which needs the Visual Studio C++ compiler, the Windows SDK and the Windows Driver
+Kit of the same version. `windows\driver\remove.cmd` removes the driver and the certificate it added.
+
+The certificate is created for this PC and its private key is deleted after signing. While the driver is installed,
+any program run by a signed in user of that PC can send gamepad input through it. Games with anti-cheat software may
+refuse virtual controllers. Vibration is not forwarded.
 
 Turn the feature off with **Share controllers with the PC as one** in the Mac menu.
 

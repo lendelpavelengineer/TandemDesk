@@ -1,10 +1,12 @@
+param([switch]$NoReport)
 $ErrorActionPreference = 'Continue'
+$failed = 0
 $report = Join-Path ([Environment]::GetFolderPath('Desktop')) 'tandempad-check.txt'
-Set-Content -Path $report -Value 'TandemPad driver check'
+if (-not $NoReport) { Set-Content -Path $report -Value 'TandemPad driver check' }
 
 function Log($text) {
     Write-Host $text
-    Add-Content -Path $report -Value $text
+    if (-not $NoReport) { Add-Content -Path $report -Value $text }
 }
 
 Add-Type -TypeDefinition @'
@@ -58,6 +60,12 @@ public static class PadProbe
         return ok ? "ok" : "error " + Marshal.GetLastWin32Error();
     }
 
+    public static bool Found()
+    {
+        foreach (uint slot in new uint[] { 0, 1, 2, 3 }) if (XInputGetState(slot, out State state) == 0) return true;
+        return false;
+    }
+
     public static string Read(uint slot)
     {
         State state;
@@ -78,21 +86,38 @@ LogSlots 'Before opening the driver (no TandemDesk pad expected):'
 $device = [PadProbe]::Open()
 if ($null -eq $device -or $device.IsInvalid) {
     Log 'ERROR: the driver interface was not found or could not be opened'
+    Log 'The gamepad driver is not installed or not running.'
+    exit 1
+}
+# A, left stick up, right stick left, right trigger
+$pressed = [byte[]](1, 0x00, 0x80, 0x00, 0x00, 0x01, 0x00, 0xFF, 0x7F, 0x00, 0x00, 0xFF, 0x03, 0x00, 0x01, 0x00, 0x00)
+Log ("First report: " + [PadProbe]::Submit($device, $pressed))
+foreach ($step in 1..200) {
+    if ([PadProbe]::Submit($device, $pressed) -ne 'ok') { $failed++ }
+    Start-Sleep -Milliseconds 10
+}
+Log "Failed reports: $failed of 200"
+if (-not [PadProbe]::Found()) {
+    Log 'ERROR: Windows does not see the virtual pad through XInput'
+    $failed++
 }
 else {
-    # A, left stick up, right stick left, right trigger
-    $pressed = [byte[]](1, 0x00, 0x80, 0x00, 0x00, 0x01, 0x00, 0xFF, 0x7F, 0x00, 0x00, 0xFF, 0x03, 0x00, 0x01, 0x00, 0x00)
-    Log ("First report: " + [PadProbe]::Submit($device, $pressed))
-    $failed = 0
-    foreach ($step in 1..200) {
-        if ([PadProbe]::Submit($device, $pressed) -ne 'ok') { $failed++ }
-        Start-Sleep -Milliseconds 10
-    }
-    Log "Failed reports: $failed of 200"
-    LogSlots 'While pressed:'
-    Log ("Short report is refused: " + [PadProbe]::Submit($device, [byte[]](1, 2, 3)))
-    $device.Close()
-    Start-Sleep -Seconds 2
-    LogSlots 'After closing (the pad should be gone):'
+    Log 'XInput sees the virtual pad'
 }
-Log ("Report saved to " + $report)
+LogSlots 'While pressed:'
+Log ("Short report is refused: " + [PadProbe]::Submit($device, [byte[]](1, 2, 3)))
+if ([PadProbe]::Submit($device, [byte[]](1, 2, 3)) -eq 'ok') {
+    Log 'ERROR: the driver accepted a report of the wrong size'
+    $failed++
+}
+$device.Close()
+Start-Sleep -Seconds 2
+LogSlots 'After closing (the pad should be gone):'
+if ([PadProbe]::Found()) {
+    Log 'ERROR: the pad is still there after closing the driver'
+    $failed++
+}
+if (-not $NoReport) { Log ("Report saved to " + $report) }
+if ($failed -gt 0) { Log "FAILED: $failed problem(s)"; exit 1 }
+Log 'ALL PASSED'
+exit 0
