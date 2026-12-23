@@ -94,6 +94,7 @@ namespace TandemDesk.Control
             catch (CryptographicException) { Lose(); }
             finally
             {
+                status.PointerActive = false;
                 input.Release();
                 gamepad.Release();
                 lock (gate) connection = null;
@@ -137,6 +138,8 @@ namespace TandemDesk.Control
             byte[] data = session.Incoming.Open(StreamReading.Exactly(stream, length));
             if (data == null || data.Length != ControlMessage.Size) throw new IOException("Message is not authentic");
             ControlMessage message = ControlMessage.Parse(data);
+            if (message.Type == MessageType.Enter) status.PointerActive = true;
+            else if (message.Type == MessageType.Leave) status.PointerActive = false;
             if (message.Type != MessageType.Ping)
             {
                 if (!gamepad.Apply(message)) input.Apply(message);

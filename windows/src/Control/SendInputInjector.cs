@@ -6,6 +6,13 @@ namespace TandemDesk.Control
     // Send input injector
     class SendInputInjector : IInputInjector
     {
+        readonly Action afterMove;
+
+        public SendInputInjector(Action afterMove)
+        {
+            this.afterMove = afterMove;
+        }
+
         [StructLayout(LayoutKind.Sequential)]
         struct MouseInput
         {
@@ -82,6 +89,7 @@ namespace TandemDesk.Control
             long targetX = Math.Max(0, Math.Min(width - 1, cursor.X + x - GetSystemMetrics(DesktopLeft)));
             long targetY = Math.Max(0, Math.Min(height - 1, cursor.Y + y - GetSystemMetrics(DesktopTop)));
             Mouse(Absolute(targetX, width), Absolute(targetY, height), 0, MoveFlag | AbsoluteFlag | VirtualDesktopFlag);
+            if (afterMove != null) afterMove();
         }
 
         public void Button(int button, bool isDown)
