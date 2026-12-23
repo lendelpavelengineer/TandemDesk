@@ -210,6 +210,7 @@ The wire format is described in [docs/protocol.md](docs/protocol.md).
 | The PC does not find the Mac | Choose **Set the Mac address…** and enter the address shown in the Mac menu. Check that neither side is on a guest network or VPN. |
 | **Control: permission needed** although Accessibility is on | Remove TandemDesk from the Accessibility list, then allow it again. macOS asks again after every rebuild. |
 | **Rejected a wrong pairing code** | Copy the code from the Mac menu again and re-enter it on the PC. |
+| No pointer on the PC | Windows hides the pointer when no mouse is attached. While you control the PC, TandemDesk turns on Windows Mouse Keys so the system pointer appears, and falls back to a software pointer if it is still hidden. |
 | Crackles or dropouts | Pick a larger **Audio buffer**, such as 80 or 150 ms. |
 | Menu shows **Mac output is … Hz** | Set the output device to the PC's sample rate in Audio MIDI Setup. |
 

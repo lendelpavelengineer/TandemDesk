@@ -29,16 +29,27 @@ namespace TandemDesk.UI
         readonly Icon idleIcon = TrayIcons.Idle();
         readonly Icon activeIcon = TrayIcons.Active();
         readonly Timer timer = new Timer();
+        readonly CursorOverlay pointer;
         IPAddress address;
         bool isAsking;
 
-        public TrayApplication(Settings settings, Status status, AudioStreamer streamer, ControlClient control, IPAddress address)
+        public TrayApplication(Settings settings, Status status, AudioStreamer streamer, ControlClient control, IPAddress address, CursorOverlay pointer)
         {
             this.settings = settings;
             this.status = status;
             this.streamer = streamer;
             this.control = control;
             this.address = address;
+            this.pointer = pointer;
+            pointer.Prepare();
+            status.PointerChanged += delegate
+            {
+                if (status.PointerActive) MouseKeys.Enable();
+                else MouseKeys.Restore();
+                pointer.Visible = status.PointerActive;
+            };
+            if (status.PointerActive) MouseKeys.Enable();
+            pointer.Visible = status.PointerActive;
             icon.ContextMenuStrip = BuildMenu();
             Render();
             icon.Visible = true;
@@ -86,6 +97,7 @@ namespace TandemDesk.UI
             manual.Checked = address != null;
             manual.Text = address != null ? "Mac address: " + address + "..." : "Set the Mac address...";
             startup.Checked = settings.StartsWithWindows;
+            pointer.Visible = status.PointerActive;
             icon.Icon = isSending ? activeIcon : idleIcon;
             icon.Text = isSending ? "TandemDesk: sending audio" : "TandemDesk: waiting";
         }
@@ -145,6 +157,9 @@ namespace TandemDesk.UI
         protected override void ExitThreadCore()
         {
             timer.Stop();
+            pointer.Visible = false;
+            pointer.Dispose();
+            MouseKeys.Restore();
             control.Stop();
             icon.Visible = false;
             icon.Dispose();

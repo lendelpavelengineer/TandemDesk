@@ -1,3 +1,4 @@
+using System;
 using System.Net;
 
 namespace TandemDesk
@@ -33,6 +34,9 @@ namespace TandemDesk
         volatile int resentPackets;
         volatile int captureGlitches;
         volatile int gamepad;
+        volatile int pointer;
+
+        public event Action PointerChanged;
 
         public string MacName { get { return macName; } set { macName = value; } }
         public IPAddress MacAddress { get { return macAddress; } set { macAddress = value; } }
@@ -42,5 +46,17 @@ namespace TandemDesk
         public int ResentPackets { get { return resentPackets; } set { resentPackets = value; } }
         public int CaptureGlitches { get { return captureGlitches; } set { captureGlitches = value; } }
         public GamepadStatus Gamepad { get { return (GamepadStatus)gamepad; } set { gamepad = (int)value; } }
+        public bool PointerActive
+        {
+            get { return pointer != 0; }
+            set
+            {
+                int next = value ? 1 : 0;
+                if (pointer == next) return;
+                pointer = next;
+                Action handler = PointerChanged;
+                if (handler != null) handler();
+            }
+        }
     }
 }

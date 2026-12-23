@@ -54,13 +54,15 @@ namespace TandemDesk
                 return;
             }
             Status status = new Status();
+            CursorOverlay pointer = new CursorOverlay();
+            pointer.Prepare();
             AudioStreamer streamer = new AudioStreamer(status, address);
-            ControlClient control = new ControlClient(status, new SendInputInjector(), new DriverGamepad(status),
+            ControlClient control = new ControlClient(status, new SendInputInjector(pointer.Follow), new DriverGamepad(status),
                 settings.PairingCode, Wire.Port);
             streamer.Start();
             control.Start();
             SystemEvents.SessionEnding += delegate { control.Stop(); };
-            Application.Run(new TrayApplication(settings, status, streamer, control, address));
+            Application.Run(new TrayApplication(settings, status, streamer, control, address, pointer));
         }
 
         static void AskForDriver(Settings settings)
